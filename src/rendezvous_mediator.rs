@@ -336,7 +336,8 @@ impl RendezvousMediator {
         #[cfg(target_os = "android")]
         let start_lan_listening = true;
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        let start_lan_listening = crate::platform::is_installed();
+        let start_lan_listening =
+            !crate::central::DIRECT_ONLY && crate::platform::is_installed();
         if start_lan_listening {
             std::thread::spawn(move || {
                 allow_err!(super::lan::start_listening());
@@ -1437,12 +1438,8 @@ async fn direct_server(server: ServerPtr) {
                         port,
                         err
                     );
-                    loop {
-                        if port != get_direct_port() {
-                            break;
-                        }
-                        sleep(1.).await;
-                    }
+                    // A porta pode estar com o RustDesk oficial: tenta de novo até ela ser liberada.
+                    sleep(30.).await;
                 }
             }
         }

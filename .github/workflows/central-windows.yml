@@ -247,8 +247,10 @@ jobs:
           $reported = (& ".\rustdesk\rustdesk.exe" --version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0 -or $reported -cne $env:VERSION) { throw "versao '$reported', esperada '$env:VERSION' (saida $LASTEXITCODE)" }
           Copy-Item LICENCE .\rustdesk\LICENCE
+          # O instalador cria o serviço com o nome do programa e não renomeia o executável.
+          Rename-Item .\rustdesk\rustdesk.exe CentralRemoto.exe
           Get-ChildItem .\rustdesk -Recurse -File | Select-Object Length, FullName | Format-Table -AutoSize -Wrap
-          Get-FileHash .\rustdesk\rustdesk.exe, .\rustdesk\librustdesk.dll -Algorithm SHA256 | Format-List
+          Get-FileHash .\rustdesk\CentralRemoto.exe, .\rustdesk\librustdesk.dll -Algorithm SHA256 | Format-List
 
       - name: Upload build
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

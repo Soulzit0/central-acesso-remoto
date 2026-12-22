@@ -3,6 +3,8 @@
   "override-settings": {
     "direct-server": "Y",
     "approve-mode": "click",
+    "access-mode": "custom",
+    "disable-change-id": "Y",
     "register-device": "N",
     "enable-lan-discovery": "N",
     "allow-websocket": "N",

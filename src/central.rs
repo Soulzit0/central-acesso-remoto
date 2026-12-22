@@ -23,7 +23,11 @@ pub fn is_tailscale(ip: IpAddr) -> bool {
 }
 
 /// Destino digitado ou recebido pela linha de comando: endereço da Tailscale, com ou sem porta.
+/// O que `is_ip_str` não reconhece seguiria para o servidor público, então também é recusado.
 pub fn is_allowed_target(peer: &str) -> bool {
+    if !hbb_common::is_ip_str(peer) {
+        return false;
+    }
     let bare = peer.trim_start_matches('[').trim_end_matches(']');
     bare.parse::<IpAddr>()
         .or_else(|_| peer.parse::<SocketAddr>().map(|a| a.ip()))
@@ -39,7 +43,6 @@ mod tests {
         for ok in [
             "100.64.0.1",
             "100.127.255.254:21118",
-            "::ffff:100.93.63.97",
             "fd7a:115c:a1e0::1",
             "[fd7a:115c:a1e0::1]:21118",
         ] {
@@ -54,6 +57,9 @@ mod tests {
             "fd7b:115c:a1e0::1",
             "123456789",
             "pc.exemplo.com:21118",
+            "[100.93.63.97]",
+            "[fd7a:115c:a1e0::1]",
+            "::ffff:100.93.63.97",
             "",
         ] {
             assert!(!is_allowed_target(bad), "{bad}");
@@ -66,6 +72,8 @@ mod tests {
         assert_eq!(config["app-name"], "CentralRemoto");
         assert_eq!(config["override-settings"]["approve-mode"], "click");
         assert_eq!(config["override-settings"]["direct-server"], "Y");
+        // "full" ignoraria as permissões negadas uma a uma.
+        assert_eq!(config["override-settings"]["access-mode"], "custom");
         for off in ["enable-camera", "enable-terminal", "enable-tunnel"] {
             assert_eq!(config["default-settings"][off], "N");
         }

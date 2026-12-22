@@ -5399,6 +5399,10 @@ pub mod peer_online {
     };
 
     pub async fn query_online_states<F: FnOnce(Vec<String>, Vec<String>)>(ids: Vec<String>, f: F) {
+        // Quem responde isso é o servidor público, que o Central Remoto não consulta.
+        if crate::central::DIRECT_ONLY {
+            return;
+        }
         let test = false;
         if test {
             sleep(1.5).await;
