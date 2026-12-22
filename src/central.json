@@ -25,6 +25,7 @@
     "enable-privacy-mode": "N"
   },
   "default-settings": {
+    "lang": "pt-br",
     "view-style": "adaptive",
     "allow-auto-disconnect": "Y",
     "auto-disconnect-timeout": "30",

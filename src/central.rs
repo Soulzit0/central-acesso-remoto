@@ -74,6 +74,8 @@ mod tests {
         assert_eq!(config["override-settings"]["direct-server"], "Y");
         // "full" ignoraria as permissões negadas uma a uma.
         assert_eq!(config["override-settings"]["access-mode"], "custom");
+        // Windows em inglês também mostra o pedido de acesso em português.
+        assert_eq!(config["default-settings"]["lang"], "pt-br");
         for off in ["enable-camera", "enable-terminal", "enable-tunnel"] {
             assert_eq!(config["default-settings"][off], "N");
         }
