@@ -436,6 +436,9 @@ impl Client {
         if config::is_incoming_only() && !is_switch_sides_back(conn_type, &interface).await {
             bail!("Incoming only mode");
         }
+        if crate::central::DIRECT_ONLY && !crate::central::is_allowed_target(peer) {
+            bail!("Restricted: use the Tailscale address (100.x.y.z) of the other PC");
+        }
         // to-do: remember the port for each peer, so that we can retry easier
         if hbb_common::is_ip_str(peer) {
             return Ok((
@@ -5276,7 +5279,9 @@ pub fn check_if_retry(msgtype: &str, title: &str, text: &str, retry_for_relay: b
                     || text
                         .to_lowercase()
                         .contains("connection reset without closing handshake") && use_ws())
-                && !text.to_lowercase().contains("failed")
+                // By address there is no ID server to report the peer back: keep trying while it boots.
+                && (!text.to_lowercase().contains("failed")
+                    || text.starts_with("Failed to connect to"))
                 && !text.to_lowercase().contains("resolve")
                 && !text.to_lowercase().contains("mismatch")
                 && !text.to_lowercase().contains("manually")
@@ -5288,6 +5293,16 @@ pub fn check_if_retry(msgtype: &str, title: &str, text: &str, retry_for_relay: b
 #[cfg(test)]
 mod retry_tests {
     use super::check_if_retry;
+
+    #[test]
+    fn a_peer_that_is_still_booting_is_retried() {
+        assert!(check_if_retry(
+            "error",
+            "Connection Error",
+            "Failed to connect to 100.64.0.1:21118: timed out: Please try later",
+            false,
+        ));
+    }
 
     #[test]
     fn incoming_only_error_is_not_retryable() {

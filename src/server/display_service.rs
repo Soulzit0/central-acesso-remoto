@@ -589,10 +589,11 @@ pub fn set_last_changed_resolution(display_name: &str, original: (i32, i32), cha
 #[inline]
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn restore_resolutions() {
-    for (name, res) in CHANGED_RESOLUTIONS.read().unwrap().iter() {
+    let changed = std::mem::take(&mut *CHANGED_RESOLUTIONS.write().unwrap());
+    for (name, res) in changed {
         let (w, h) = res.original;
         log::info!("Restore resolution of display '{}' to ({}, {})", name, w, h);
-        if let Err(e) = crate::platform::change_resolution(name, w as _, h as _) {
+        if let Err(e) = crate::platform::change_resolution(&name, w as _, h as _) {
             log::error!(
                 "Failed to restore resolution of display '{}' to ({},{}): {}",
                 name,
@@ -600,10 +601,14 @@ pub fn restore_resolutions() {
                 h,
                 e
             );
+            // Keep the original, so the end of the next session tries again.
+            CHANGED_RESOLUTIONS
+                .write()
+                .unwrap()
+                .entry(name)
+                .or_insert(res);
         }
     }
-    // Can be cleared because restore resolutions is called when there is no client connected.
-    CHANGED_RESOLUTIONS.write().unwrap().clear();
 }
 
 #[inline]

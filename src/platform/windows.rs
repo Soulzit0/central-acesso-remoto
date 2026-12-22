@@ -3179,6 +3179,11 @@ pub fn current_resolution(name: &str) -> ResultType<Resolution> {
     }
 }
 
+lazy_static::lazy_static! {
+    // (width, height, Hz) each display had before the first change of the session.
+    static ref ORIGINAL_MODES: Mutex<HashMap<String, (u32, u32, u32)>> = Default::default();
+}
+
 pub(super) fn change_resolution_directly(
     name: &str,
     width: usize,
@@ -3186,18 +3191,52 @@ pub(super) fn change_resolution_directly(
 ) -> ResultType<()> {
     let device_name = str_to_device_name(name);
     unsafe {
+        let mut current: DEVMODEW = std::mem::zeroed();
+        current.dmSize = std::mem::size_of::<DEVMODEW>() as _;
+        let mut original = ORIGINAL_MODES.lock().unwrap().get(name).copied();
+        if original.is_none()
+            && EnumDisplaySettingsW(device_name.as_ptr(), ENUM_CURRENT_SETTINGS, &mut current) != 0
+        {
+            let mode = (
+                current.dmPelsWidth,
+                current.dmPelsHeight,
+                current.dmDisplayFrequency,
+            );
+            ORIGINAL_MODES.lock().unwrap().insert(name.to_owned(), mode);
+            original = Some(mode);
+        }
+
         let mut dm: DEVMODEW = std::mem::zeroed();
         dm.dmSize = std::mem::size_of::<DEVMODEW>() as _;
         dm.dmPelsWidth = width as _;
         dm.dmPelsHeight = height as _;
         dm.dmFields = DM_PELSHEIGHT | DM_PELSWIDTH;
-        let res = ChangeDisplaySettingsExW(
-            device_name.as_ptr(),
-            &mut dm,
-            NULL as _,
-            CDS_UPDATEREGISTRY | CDS_GLOBAL | CDS_RESET,
-            NULL,
-        );
+        // Without the rate Windows picks its default, and a 144 Hz display comes back at 60 Hz.
+        // 0 and 1 mean "hardware default".
+        let back_to_original = original.map_or(false, |(w, h, hz)| {
+            dm.dmDisplayFrequency = hz;
+            hz > 1 && w == dm.dmPelsWidth && h == dm.dmPelsHeight
+        });
+        if back_to_original {
+            dm.dmFields |= DM_DISPLAYFREQUENCY;
+        }
+        let apply = |dm: &mut DEVMODEW| {
+            ChangeDisplaySettingsExW(
+                device_name.as_ptr(),
+                dm,
+                NULL as _,
+                CDS_UPDATEREGISTRY | CDS_GLOBAL | CDS_RESET,
+                NULL,
+            )
+        };
+        let mut res = apply(&mut dm);
+        if res != DISP_CHANGE_SUCCESSFUL && back_to_original {
+            dm.dmFields &= !DM_DISPLAYFREQUENCY;
+            res = apply(&mut dm);
+        }
+        if res == DISP_CHANGE_SUCCESSFUL && back_to_original {
+            ORIGINAL_MODES.lock().unwrap().remove(name);
+        }
         if res != DISP_CHANGE_SUCCESSFUL {
             bail!(
                 "ChangeDisplaySettingsExW failed, res={}, error {}",
