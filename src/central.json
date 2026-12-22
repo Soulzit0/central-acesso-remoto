@@ -18,7 +18,9 @@
     "hide-websocket-settings": "Y",
     "hide-help-cards": "Y",
     "hide-tray": "Y",
-    "hide-toolbar-switch-sides": "Y"
+    "hide-toolbar-switch-sides": "Y",
+    "enable-block-input": "N",
+    "enable-privacy-mode": "N"
   },
   "default-settings": {
     "view-style": "adaptive",
@@ -26,8 +28,6 @@
     "auto-disconnect-timeout": "30",
     "enable-camera": "N",
     "enable-terminal": "N",
-    "enable-tunnel": "N",
-    "enable-block-input": "N",
-    "enable-privacy-mode": "N"
+    "enable-tunnel": "N"
   }
 }
