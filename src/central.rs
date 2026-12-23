@@ -22,6 +22,35 @@ pub fn is_tailscale(ip: IpAddr) -> bool {
     }
 }
 
+/// PCs que entram sem alguém aceitar. A lista fica no registro da máquina, que só um administrador
+/// altera; sem ela, todo acesso continua pedindo o clique. Os dois lados da conexão precisam ser da
+/// Tailscale: com ela desligada, um endereço igual vindo da rede de casa não vale.
+pub fn is_trusted(peer: IpAddr, local: IpAddr) -> bool {
+    in_trusted_list(&trusted_list(), peer, local)
+}
+
+fn in_trusted_list(list: &str, peer: IpAddr, local: IpAddr) -> bool {
+    is_tailscale(peer)
+        && is_tailscale(local)
+        && list
+            .split(',')
+            .filter_map(|ip| ip.trim().parse::<IpAddr>().ok())
+            .any(|ip| ip.to_canonical() == peer.to_canonical())
+}
+
+#[cfg(windows)]
+fn trusted_list() -> String {
+    winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE)
+        .open_subkey(r"SOFTWARE\CentralRemotoAcesso")
+        .and_then(|key| key.get_value("PcsSemPedido"))
+        .unwrap_or_default()
+}
+
+#[cfg(not(windows))]
+fn trusted_list() -> String {
+    String::new()
+}
+
 /// Destino digitado ou recebido pela linha de comando: endereço da Tailscale, com ou sem porta.
 /// O que `is_ip_str` não reconhece seguiria para o servidor público, então também é recusado.
 pub fn is_allowed_target(peer: &str) -> bool {
@@ -64,6 +93,20 @@ mod tests {
         ] {
             assert!(!is_allowed_target(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn only_listed_tailscale_peers_skip_the_click() {
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        let here = ip("100.64.0.2");
+        let list = "100.64.0.1, 192.168.1.10,lixo";
+        assert!(in_trusted_list(list, ip("100.64.0.1"), here));
+        assert!(in_trusted_list(list, ip("::ffff:100.64.0.1"), ip("::ffff:100.64.0.2")));
+        assert!(!in_trusted_list(list, ip("100.64.0.3"), here));
+        assert!(!in_trusted_list(list, ip("192.168.1.10"), here));
+        assert!(!in_trusted_list(list, ip("100.64.0.1"), ip("192.168.1.20")));
+        assert!(!in_trusted_list(list, ip("100.64.0.1"), ip("0.0.0.0")));
+        assert!(!in_trusted_list("", ip("100.64.0.1"), here));
     }
 
     #[test]

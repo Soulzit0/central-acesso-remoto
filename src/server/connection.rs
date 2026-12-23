@@ -3217,7 +3217,21 @@ impl Connection<'_> {
                 crate::get_builtin_option(keys::OPTION_ALLOW_LOGON_SCREEN_PASSWORD) == "Y"
                     && is_logon();
 
-            if (password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
+            // Só tela e arquivos: câmera, terminal e túnel continuam pedindo o clique.
+            let trusted = matches!(
+                self.lr.union,
+                None | Some(login_request::Union::FileTransfer(_))
+            ) && self.ip.parse().map_or(false, |peer| {
+                crate::central::is_trusted(peer, self.stream.local_addr().ip())
+            });
+            if trusted {
+                log::info!("trusted peer, no approval needed: {}", self.ip);
+                if !self.send_logon_response_and_keep_alive().await {
+                    return false;
+                }
+                self.try_start_cm(lr.my_id, lr.my_name, self.authorized);
+            } else if (password::approve_mode() == ApproveMode::Click
+                && !allow_logon_screen_password)
                 || password::approve_mode() == ApproveMode::Both && !password::has_valid_password()
             {
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
